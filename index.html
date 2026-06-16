@@ -1,0 +1,566 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0a1a; }
+  #app {
+    background: #0a0a1a;
+    min-height: 600px;
+    padding: 12px;
+    font-family: var(--font-sans);
+    color: #fff;
+  }
+  #board-wrap {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: 70px repeat(9,44px) 70px;
+    grid-template-rows: 70px repeat(9,44px) 70px;
+    gap: 1px;
+    background: #1a1a3a;
+    border: 2px solid #4444aa;
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .cell {
+    background: #0d0d25;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 7px;
+    color: #aaa;
+    text-align: center;
+    overflow: hidden;
+    cursor: default;
+    transition: background 0.2s;
+  }
+  .cell:hover { background: #1a1a3e; }
+  .cell .color-bar {
+    position: absolute;
+    width: 100%;
+    height: 10px;
+    top: 0;
+  }
+  .cell.corner { font-size: 9px; font-weight: 500; color: #eee; background: #111130; }
+  .cell.corner span { font-size: 16px; display: block; }
+  .cell.prop-name { font-size: 6.5px; color: #ddd; margin-top: 12px; padding: 0 2px; line-height: 1.2; }
+  .cell.tax { color: #ff4444; font-size: 8px; }
+  .cell.chance { color: #ffaa00; font-size: 18px; }
+  .cell.chest { color: #ff66aa; font-size: 16px; }
+  .cell.railroad { color: #aaaaff; font-size: 16px; }
+  .cell.utility { color: #44ffaa; font-size: 16px; }
+  .owned-marker {
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.3);
+  }
+  .token {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    z-index: 10;
+    border: 2px solid rgba(255,255,255,0.6);
+    transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events: none;
+    font-weight: bold;
+  }
+  #center {
+    grid-column: 2 / 11;
+    grid-row: 2 / 11;
+    background: #0a0a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #222255;
+    position: relative;
+    overflow: hidden;
+  }
+  #center-logo {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #fff;
+    text-shadow: 0 0 20px #7766ff, 0 0 40px #5544cc;
+    margin-bottom: 4px;
+  }
+  #center-sub {
+    font-size: 9px;
+    color: #6666cc;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .die {
+    width: 36px;
+    height: 36px;
+    background: #1a1a3a;
+    border: 2px solid #5555cc;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.2s;
+    user-select: none;
+  }
+  .die:hover { border-color: #8877ff; transform: scale(1.08); }
+  .die.rolling { animation: rollDie 0.5s ease; }
+  @keyframes rollDie { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-20deg) scale(1.15)} 75%{transform:rotate(20deg) scale(1.15)} }
+  #dice-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  #roll-btn {
+    background: linear-gradient(135deg, #4433cc, #7755ff);
+    border: none;
+    color: #fff;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    cursor: pointer;
+    font-weight: 500;
+    letter-spacing: 1px;
+    transition: opacity 0.2s;
+  }
+  #roll-btn:hover { opacity: 0.85; }
+  #roll-btn:disabled { opacity: 0.4; cursor: default; }
+  #status-bar {
+    font-size: 10px;
+    color: #9988ff;
+    text-align: center;
+    min-height: 14px;
+    margin-top: 6px;
+  }
+  #side-panel {
+    width: 170px;
+    flex-shrink: 0;
+  }
+  .panel-title {
+    font-size: 10px;
+    color: #6666aa;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .player-card {
+    background: #0d0d22;
+    border: 1px solid #222244;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .player-dot {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+    flex-shrink: 0;
+    border: 1.5px solid rgba(255,255,255,0.4);
+  }
+  .player-info { flex: 1; min-width: 0; }
+  .player-name { font-size: 10px; color: #ddd; font-weight: 500; margin-bottom: 2px; }
+  .player-money { font-size: 12px; font-weight: 700; }
+  .player-pos { font-size: 9px; color: #666; }
+  .prop-list { margin-top: 8px; }
+  .prop-badge {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    margin: 1px;
+  }
+  .ai-thinking {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    font-size: 9px;
+    color: #8877ff;
+    margin-top: 4px;
+  }
+  .ai-thinking.active { display: flex; }
+  .ai-dot {
+    width: 4px; height: 4px; border-radius: 50%;
+    background: #8877ff;
+    animation: aiPulse 1s ease-in-out infinite;
+  }
+  .ai-dot:nth-child(2) { animation-delay: 0.2s; }
+  .ai-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes aiPulse { 0%,100%{opacity:0.2;transform:scale(0.8)} 50%{opacity:1;transform:scale(1)} }
+  #log {
+    background: #0a0a1a;
+    border: 1px solid #1a1a33;
+    border-radius: 6px;
+    padding: 8px;
+    height: 80px;
+    overflow-y: auto;
+    margin-top: 10px;
+  }
+  .log-entry {
+    font-size: 9px;
+    color: #7766cc;
+    padding: 1px 0;
+    border-bottom: 1px solid #111133;
+  }
+  .log-entry.highlight { color: #ffaa44; }
+  .stars-bg {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+  }
+</style>
+
+<div id="app">
+  <h2 class="sr-only">Neon Monopoly — playable board game with dice rolling and player tokens</h2>
+  <div id="board-wrap">
+    <div id="board"></div>
+    <div id="side-panel">
+      <div class="panel-title">Players</div>
+      <div id="players-list"></div>
+      <div class="panel-title" style="margin-top:10px">Game Log</div>
+      <div id="log"></div>
+    </div>
+  </div>
+  <div style="text-align:center;margin-top:8px">
+    <div id="status-bar">Roll the dice to start!</div>
+  </div>
+</div>
+
+<script>
+const DICE_FACES = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+const COLORS = {
+  brown:   {hex:'#8B4513',light:'#c87941'},
+  lblue:   {hex:'#aaddff',light:'#aaddff'},
+  pink:    {hex:'#ff66aa',light:'#ff88cc'},
+  orange:  {hex:'#ff8800',light:'#ffaa44'},
+  red:     {hex:'#ff2222',light:'#ff5555'},
+  yellow:  {hex:'#ffdd00',light:'#ffee55'},
+  green:   {hex:'#00aa44',light:'#44cc77'},
+  dblue:   {hex:'#2244cc',light:'#5577ff'},
+  railroad:{hex:'#aaaaaa',light:'#cccccc'},
+  utility: {hex:'#44ffaa',light:'#88ffcc'},
+  none:    {hex:'transparent',light:'transparent'}
+};
+
+const SQUARES = [
+  {name:'GO',type:'corner',icon:'🚦'},
+  {name:'Mediterranean Ave',type:'prop',color:'brown',price:60},
+  {name:'Community Chest',type:'chest',icon:'💰'},
+  {name:'Baltic Ave',type:'prop',color:'brown',price:60},
+  {name:'Income Tax',type:'tax',icon:'💸'},
+  {name:'Reading RR',type:'railroad',icon:'🚂'},
+  {name:'Oriental Ave',type:'prop',color:'lblue',price:100},
+  {name:'Chance',type:'chance',icon:'❓'},
+  {name:'Vermont Ave',type:'prop',color:'lblue',price:100},
+  {name:'Connecticut Ave',type:'prop',color:'lblue',price:120},
+  {name:'Jail',type:'corner',icon:'🔒'},
+  {name:'St. Charles Pl',type:'prop',color:'pink',price:140},
+  {name:'Electric Co',type:'utility',icon:'⚡'},
+  {name:'States Ave',type:'prop',color:'pink',price:140},
+  {name:'Virginia Ave',type:'prop',color:'pink',price:160},
+  {name:'Pennsylvania RR',type:'railroad',icon:'🚂'},
+  {name:'St. James Pl',type:'prop',color:'orange',price:180},
+  {name:'Community Chest',type:'chest',icon:'💰'},
+  {name:'Tennessee Ave',type:'prop',color:'orange',price:180},
+  {name:'New York Ave',type:'prop',color:'orange',price:200},
+  {name:'Free Parking',type:'corner',icon:'🅿️'},
+  {name:'Kentucky Ave',type:'prop',color:'red',price:220},
+  {name:'Chance',type:'chance',icon:'❓'},
+  {name:'Indiana Ave',type:'prop',color:'red',price:220},
+  {name:'Illinois Ave',type:'prop',color:'red',price:240},
+  {name:'B&O RR',type:'railroad',icon:'🚂'},
+  {name:'Atlantic Ave',type:'prop',color:'yellow',price:260},
+  {name:'Ventnor Ave',type:'prop',color:'yellow',price:260},
+  {name:'Water Works',type:'utility',icon:'💧'},
+  {name:'Marvin Gardens',type:'prop',color:'yellow',price:280},
+  {name:'Go To Jail',type:'corner',icon:'👮'},
+  {name:'Pacific Ave',type:'prop',color:'green',price:300},
+  {name:'North Carolina',type:'prop',color:'green',price:300},
+  {name:'Community Chest',type:'chest',icon:'💰'},
+  {name:'Pennsylvania Ave',type:'prop',color:'green',price:320},
+  {name:'Short Line RR',type:'railroad',icon:'🚂'},
+  {name:'Chance',type:'chance',icon:'❓'},
+  {name:'Park Place',type:'prop',color:'dblue',price:350},
+  {name:'Luxury Tax',type:'tax',icon:'💸'},
+  {name:'Boardwalk',type:'prop',color:'dblue',price:400},
+];
+
+const PLAYERS = [
+  {name:'You',color:'#ff4488',token:'♛',money:1500,pos:0,isAI:false,props:[]},
+  {name:'CPU Alex',color:'#44aaff',token:'♞',money:1500,pos:0,isAI:true,props:[]},
+  {name:'CPU Sam',color:'#44ffaa',token:'♜',money:1500,pos:0,isAI:true,props:[]},
+];
+
+let currentPlayer = 0;
+let rolling = false;
+let gameLog = [];
+
+function squareToGrid(i) {
+  if(i<=10) return {row:11,col:10-i};
+  if(i<=20) return {row:10-(i-10),col:0};
+  if(i<=30) return {row:0,col:i-20};
+  return {row:i-30,col:11};
+}
+
+function buildBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  const cells = [];
+  for(let r=0;r<12;r++) for(let c=0;c<12;c++) cells.push({r,c,sq:null});
+
+  SQUARES.forEach((sq,i)=>{
+    const {row,col}=squareToGrid(i);
+    cells[row*12+col].sq=sq; cells[row*12+col].idx=i;
+  });
+
+  for(let r=0;r<12;r++) {
+    for(let c=0;c<12;c++) {
+      if(r>=1&&r<=10&&c>=1&&c<=10) {
+        if(r===1&&c===1){
+          const center=document.createElement('div');
+          center.id='center';
+          center.style.gridColumn='2/11';
+          center.style.gridRow='2/11';
+          const starsEl=document.createElement('canvas');
+          starsEl.className='stars-bg';
+          center.appendChild(starsEl);
+          const logo=document.createElement('div');logo.id='center-logo';logo.textContent='MONOPOLY';
+          const sub=document.createElement('div');sub.id='center-sub';sub.textContent='NEON EDITION';
+          const diceRow=document.createElement('div');diceRow.id='dice-row';
+          const d1=document.createElement('div');d1.className='die';d1.id='die1';d1.textContent='⚄';
+          const d2=document.createElement('div');d2.className='die';d2.id='die2';d2.textContent='⚂';
+          diceRow.appendChild(d1);diceRow.appendChild(d2);
+          const rb=document.createElement('button');rb.id='roll-btn';rb.textContent='ROLL DICE';
+          rb.onclick=doRoll;
+          const ai=document.createElement('div');ai.className='ai-thinking';ai.id='ai-think';
+          [1,2,3].forEach(()=>{const d=document.createElement('div');d.className='ai-dot';ai.appendChild(d);});
+          ai.appendChild(Object.assign(document.createElement('span'),{textContent:'AI thinking...'}));
+          center.appendChild(logo);center.appendChild(sub);center.appendChild(diceRow);center.appendChild(rb);center.appendChild(ai);
+          board.appendChild(center);
+        }
+        continue;
+      }
+      const cell=cells[r*12+c];
+      const el=document.createElement('div');
+      el.className='cell';
+      el.id=`cell-${cell.idx}`;
+      if(cell.sq){
+        const sq=cell.sq;
+        if(sq.type==='corner'){el.classList.add('corner');el.innerHTML=`<span>${sq.icon}</span><div style="font-size:7px">${sq.name}</div>`;}
+        else if(sq.type==='prop'){
+          const bar=document.createElement('div');
+          bar.className='color-bar';
+          bar.style.background=COLORS[sq.color].hex;
+          if(sq.color==='lblue'||sq.color==='yellow') bar.style.boxShadow=`0 0 6px ${COLORS[sq.color].hex}`;
+          el.appendChild(bar);
+          el.innerHTML+=`<div class="prop-name">${sq.name}</div><div style="font-size:7px;color:#888">$${sq.price}</div>`;
+        } else if(sq.type==='chance'){el.classList.add('chance');el.innerHTML=`${sq.icon}<div style="font-size:7px;color:#ffaa00">CHANCE</div>`;}
+        else if(sq.type==='chest'){el.classList.add('chest');el.innerHTML=`${sq.icon}<div style="font-size:7px;color:#ff66aa">COMM CHEST</div>`;}
+        else if(sq.type==='railroad'){el.classList.add('railroad');el.innerHTML=`${sq.icon}<div style="font-size:7px">${sq.name}</div>`;}
+        else if(sq.type==='utility'){el.classList.add('utility');el.innerHTML=`${sq.icon}<div style="font-size:7px">${sq.name}</div>`;}
+        else if(sq.type==='tax'){el.classList.add('tax');el.innerHTML=`${sq.icon}<div style="font-size:7px;color:#ff4444">${sq.name}</div>`;}
+        const owned=document.createElement('div');owned.className='owned-marker';owned.id=`owned-${cell.idx}`;owned.style.display='none';
+        el.appendChild(owned);
+      }
+      board.appendChild(el);
+    }
+  }
+  drawStars(starsEl);
+  renderTokens();
+  renderPlayers();
+}
+
+function drawStars(canvas){
+  if(!canvas)return;
+  canvas.width=396;canvas.height=396;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,396,396);
+  for(let i=0;i<80;i++){
+    const x=Math.random()*396,y=Math.random()*396,r=Math.random()*1.2;
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(200,200,255,${0.2+Math.random()*0.4})`;ctx.fill();
+  }
+}
+
+var starsEl;
+
+function renderTokens(){
+  document.querySelectorAll('.token').forEach(t=>t.remove());
+  PLAYERS.forEach((p,pi)=>{
+    const cellEl=document.getElementById(`cell-${p.pos}`);
+    if(!cellEl)return;
+    const rect=cellEl.getBoundingClientRect();
+    const boardRect=document.getElementById('board').getBoundingClientRect();
+    const token=document.createElement('div');
+    token.className='token';
+    token.id=`token-${pi}`;
+    token.textContent=p.token;
+    token.style.background=p.color+'33';
+    token.style.borderColor=p.color;
+    token.style.color=p.color;
+    token.style.left=(rect.left-boardRect.left+2+pi*17)+'px';
+    token.style.top=(rect.top-boardRect.top+2)+'px';
+    document.getElementById('board').style.position='relative';
+    document.getElementById('board').appendChild(token);
+  });
+}
+
+function renderPlayers(){
+  const pl=document.getElementById('players-list');
+  pl.innerHTML='';
+  PLAYERS.forEach((p,i)=>{
+    const card=document.createElement('div');
+    card.className='player-card';
+    card.style.borderColor=i===currentPlayer?p.color+'88':'#222244';
+    card.innerHTML=`<div class="player-dot" style="background:${p.color}22;border-color:${p.color};color:${p.color}">${p.token}</div>
+      <div class="player-info">
+        <div class="player-name" style="color:${i===currentPlayer?p.color:'#ddd'}">${p.name}${p.isAI?' 🤖':''}</div>
+        <div class="player-money" style="color:${p.money<500?'#ff5555':'#44ffaa'}">$${p.money.toLocaleString()}</div>
+        <div class="player-pos" style="color:#666">${SQUARES[p.pos].name}</div>
+        <div class="prop-list">${p.props.map(idx=>`<span class="prop-badge" style="background:${COLORS[SQUARES[idx].color].hex}"></span>`).join('')}</div>
+      </div>`;
+    pl.appendChild(card);
+  });
+}
+
+function addLog(msg,highlight){
+  gameLog.unshift({msg,highlight});
+  if(gameLog.length>20)gameLog.pop();
+  const log=document.getElementById('log');
+  log.innerHTML=gameLog.map(e=>`<div class="log-entry${e.highlight?' highlight':''}">${e.msg}</div>`).join('');
+}
+
+function setStatus(msg){document.getElementById('status-bar').textContent=msg;}
+
+function doRoll(){
+  if(rolling)return;
+  const btn=document.getElementById('roll-btn');
+  const isAI=PLAYERS[currentPlayer].isAI;
+  const aiThink=document.getElementById('ai-think');
+  if(isAI){aiThink.classList.add('active');}
+  rolling=true;
+  btn.disabled=true;
+
+  const delay=isAI?800:0;
+  setTimeout(()=>{
+    aiThink.classList.remove('active');
+    const d1El=document.getElementById('die1'),d2El=document.getElementById('die2');
+    let frames=0,max=12+Math.floor(Math.random()*6);
+    const anim=setInterval(()=>{
+      d1El.textContent=DICE_FACES[Math.floor(Math.random()*6)];
+      d2El.textContent=DICE_FACES[Math.floor(Math.random()*6)];
+      d1El.classList.toggle('rolling');
+      frames++;
+      if(frames>=max){
+        clearInterval(anim);
+        const v1=Math.ceil(Math.random()*6),v2=Math.ceil(Math.random()*6);
+        d1El.textContent=DICE_FACES[v1-1];
+        d2El.textContent=DICE_FACES[v2-1];
+        const total=v1+v2;
+        movePlayer(currentPlayer,total);
+      }
+    },80);
+  },delay);
+}
+
+function movePlayer(pi,steps){
+  const p=PLAYERS[pi];
+  let step=0;
+  const interval=setInterval(()=>{
+    step++;
+    p.pos=(p.pos+1)%40;
+    if(p.pos===0){p.money+=200;addLog(`${p.name} passed GO! +$200`,true);}
+    renderTokens();
+    renderPlayers();
+    if(step>=steps){
+      clearInterval(interval);
+      landOn(pi,p.pos);
+    }
+  },120);
+}
+
+function landOn(pi,pos){
+  const p=PLAYERS[pi];
+  const sq=SQUARES[pos];
+  setStatus(`${p.name} landed on ${sq.name}`);
+  addLog(`${p.name} → ${sq.name}`);
+
+  if(sq.type==='prop'||sq.type==='railroad'||sq.type==='utility'){
+    const ownerIdx=PLAYERS.findIndex(pl=>pl.props.includes(pos));
+    if(ownerIdx===-1){
+      if(p.money>=sq.price&&(p.isAI?Math.random()>0.15:true)){
+        setTimeout(()=>{
+          const buy = p.isAI ? true : confirm(`Buy ${sq.name} for $${sq.price}?`);
+          if(buy){
+            p.money-=sq.price;
+            p.props.push(pos);
+            const om=document.getElementById(`owned-${pos}`);
+            if(om){om.style.display='block';om.style.background=p.color;}
+            addLog(`${p.name} bought ${sq.name} for $${sq.price}!`,true);
+            setStatus(`${p.name} bought ${sq.name}!`);
+          }
+          nextTurn();
+        },p.isAI?600:100);
+        return;
+      }
+    } else if(ownerIdx!==pi){
+      const rent=Math.floor(sq.price*0.1);
+      p.money=Math.max(0,p.money-rent);
+      PLAYERS[ownerIdx].money+=rent;
+      addLog(`${p.name} paid $${rent} rent to ${PLAYERS[ownerIdx].name}`,true);
+      setStatus(`${p.name} paid $${rent} rent!`);
+    }
+  } else if(sq.type==='tax'){
+    const amt=sq.price||100;
+    p.money=Math.max(0,p.money-amt);
+    addLog(`${p.name} paid $${amt} tax`);
+  } else if(sq.type==='corner'&&sq.name==='Go To Jail'){
+    p.pos=10;addLog(`${p.name} went to jail!`,true);setStatus(`${p.name} is in jail!`);
+    renderTokens();renderPlayers();
+  } else if(sq.type==='chance'||sq.type==='chest'){
+    const bonus=[50,100,-50,200,-100][Math.floor(Math.random()*5)];
+    p.money=Math.max(0,p.money+bonus);
+    addLog(`${p.name} ${bonus>0?'+$'+bonus:'-$'+Math.abs(bonus)} from ${sq.name}`,bonus>0);
+    setStatus(`${p.name}: ${bonus>0?'Collected':'Paid'} $${Math.abs(bonus)}!`);
+  }
+
+  nextTurn();
+}
+
+function nextTurn(){
+  rolling=false;
+  const p=PLAYERS[currentPlayer];
+  if(p.money<=0){addLog(`${p.name} is bankrupt!`,true);}
+  currentPlayer=(currentPlayer+1)%PLAYERS.length;
+  renderPlayers();
+  const np=PLAYERS[currentPlayer];
+  const btn=document.getElementById('roll-btn');
+  btn.disabled=false;
+  setStatus(`${np.name}'s turn`);
+  if(np.isAI){
+    setStatus(`${np.name} is thinking...`);
+    setTimeout(()=>doRoll(),1200);
+  }
+}
+
+buildBoard();
+addLog('Game started! You go first.');
+setStatus("Your turn — roll the dice!");
+</script>
